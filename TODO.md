@@ -4,7 +4,7 @@
 
 ---
 
-## 📊 Status do Projeto
+## 📊 Matriz de Maturidade
 
 | Módulo                         |      Status      | Cobertura / Estado                                                |
 | :----------------------------- | :--------------: | :---------------------------------------------------------------- |
@@ -16,7 +16,7 @@
 
 ---
 
-## 🎯 Grandes Épicos & Backlog
+## 📌 Backlog & Próximas Evoluções
 
 ### 1. 🧬 Módulo Core: Estruturas de Dados & Algoritmos (`<sbl/algo.h>`)
 

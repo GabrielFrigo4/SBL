@@ -25,31 +25,38 @@ CPPFLAGS     = -I$(INC_DIR) -D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=202405L
 STATIC_LIB   = $(BUILD_DIR)/$(LIB_NAME).a
 SHARED_LIB   = $(BUILD_DIR)/$(LIB_NAME).so
 
-.PHONY: all help build static dynamic test format clang-format prettier lint hooks ci clean install
+.PHONY: actions actions-audit actions-logs actions-logs-all actions-rerun actions-cancel all help build static dynamic test format clang-format prettier lint hooks ci clean install
+
+ACTIONS_REPOS = .
+UI            = sh .scripts/ui.sh
 
 ### ================================
 ### HELP & DOCUMENTATION
 ### ================================
 help:
-	_e=$$'\e'; \
-	cmd() { printf "    $${_e}[36mmake %-22s$${_e}[0m %s\n" "$$1" "$$2"; }; \
-	sec() { printf "\n  $${_e}[1;33m%s$${_e}[0m\n" "$$1"; }; \
-	printf "\n  $${_e}[1;37mStandard BSD Libraries (SBL) — Biblioteca Padrão C23 Soberana$${_e}[0m\n"; \
-	printf "  ===============================================================\n"; \
-	sec "Compilação & Bibliotecas:"; \
-	cmd "build"          "Compila biblioteca estática (.a) e dinâmica (.so) em build/"; \
-	cmd "static"         "Compila exclusivamente a biblioteca estática libsbl.a"; \
-	cmd "dynamic"        "Compila exclusivamente a biblioteca compartilhada libsbl.so"; \
-	cmd "test"           "Executa a suíte de testes unitários e validações estatísticas"; \
-	cmd "clean"          "Remove artefatos de compilação da pasta build/"; \
-	sec "Qualidade & Governança:"; \
-	cmd "format"         "Formata arquivos C (clang-format) e Markdown (Prettier)"; \
-	cmd "clang-format"   "Formata arquivos C com clang-format"; \
-	cmd "prettier"       "Formata arquivos Markdown com Prettier"; \
-	cmd "lint"           "Valida formatação sem alterar arquivos"; \
-	cmd "hooks"          "Configura e ativa os quality gates locais (.githooks)"; \
-	cmd "ci"             "Executa pipeline local de validação e compilação"; \
-	echo ""
+	. ./.scripts/ui.sh; \
+	printf "\n  Standard BSD Libraries (SBL) — Biblioteca Padrão C23 Soberana\n"; \
+	_ui_help_sec "Compilação & Bibliotecas:"; \
+	_ui_help_cmd "build"          "Compila biblioteca estática (.a) e dinâmica (.so) em build/"; \
+	_ui_help_cmd "static"         "Compila exclusivamente a biblioteca estática libsbl.a"; \
+	_ui_help_cmd "dynamic"        "Compila exclusivamente a biblioteca compartilhada libsbl.so"; \
+	_ui_help_cmd "test"           "Executa a suíte de testes unitários e validações estatísticas"; \
+	_ui_help_cmd "clean"          "Remove artefatos de compilação da pasta build/"; \
+	_ui_help_sec "Qualidade & Governança:"; \
+	_ui_help_cmd "format"         "Formata arquivos C (clang-format) e Markdown (Prettier)"; \
+	_ui_help_cmd "clang-format"   "Formata arquivos C com clang-format"; \
+	_ui_help_cmd "prettier"       "Formata arquivos Markdown com Prettier"; \
+	_ui_help_cmd "lint"           "Valida formatação sem alterar arquivos"; \
+	_ui_help_cmd "hooks"          "Configura e ativa os quality gates locais (.githooks)"; \
+	_ui_help_cmd "ci"             "Executa pipeline local de validação e compilação"; \
+	_ui_help_sec "CI/CD & GitHub Actions:"; \
+	_ui_help_cmd "actions"          "Resumo enxuto dos últimos runs de CI/CD (via gh)"; \
+	_ui_help_cmd "actions-audit"    "Auditoria estruturada de CI/CD (jobs, falhas e sinais)"; \
+	_ui_help_cmd "actions-logs"     "Exibe logs de falha dos últimos runs (via gh)"; \
+	_ui_help_cmd "actions-logs-all" "Exibe log completo de todos os últimos runs (via gh)"; \
+	_ui_help_cmd "actions-rerun"    "Re-executa apenas jobs falhos/cancelados"; \
+	_ui_help_cmd "actions-cancel"   "Cancela todos os runs ativos/travados"; \
+	printf '\n'
 
 all: help
 
@@ -57,8 +64,7 @@ all: help
 ### BUILD PIPELINE
 ### ================================
 build: static dynamic
-	echo "✅ SBL: Bibliotecas estática e dinâmica compiladas com sucesso em $(BUILD_DIR)/"
-
+	$(UI) ok "SBL: Bibliotecas estática e dinâmica compiladas com sucesso em $(BUILD_DIR)/"
 static:
 	mkdir -p $(BUILD_DIR)
 	_sources=$$(find $(SRC_DIR) -name "*.c" 2> "/dev/null" || true); \
@@ -67,9 +73,9 @@ static:
 		$(CC) $(CFLAGS) $(WFLAGS) $(CPPFLAGS) -c $$_sources; \
 		$(AR) $(ARFLAGS) $(STATIC_LIB) *.o; \
 		rm -f *.o; \
-		echo "  📦 $(STATIC_LIB) gerado com sucesso!"; \
+		$(UI) step "$(STATIC_LIB) gerado com sucesso!"; \
 	else \
-		echo "ℹ️  Nenhum código fonte em $(SRC_DIR)/ ainda. Fase de manifesto."; \
+		$(UI) info "Nenhum código fonte em $(SRC_DIR)/ ainda. Fase de manifesto."; \
 	fi
 
 dynamic:
@@ -80,38 +86,36 @@ dynamic:
 		$(CC) $(CFLAGS) $(WFLAGS) $(CPPFLAGS) -shared $$_sources -o $(SHARED_LIB); \
 		echo "  🔗 $(SHARED_LIB) gerado com sucesso!"; \
 	else \
-		echo "ℹ️  Nenhum código fonte em $(SRC_DIR)/ ainda. Fase de manifesto."; \
+		$(UI) info "Nenhum código fonte em $(SRC_DIR)/ ainda. Fase de manifesto."; \
 	fi
 
 test:
-	echo "🧪 Executando suíte de testes do SBL..."
+	$(UI) step "Executando suíte de testes do SBL..."
 	_tests=$$(find $(TEST_DIR) -name "*.c" 2> "/dev/null" || true); \
 	if [ -n "$$_tests" ]; then \
 		echo "  Compilando e executando testes..."; \
 	else \
-		echo "ℹ️  Nenhum teste implementado ainda."; \
+		$(UI) info "Nenhum teste implementado ainda."; \
 	fi
 
 clean:
-	echo "🧹 Limpando artefatos de compilação, caches e .venv..."
+	$(UI) step "Limpando artefatos de compilação, caches e .venv..."
 	rm -rf $(BUILD_DIR) .venv
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2> "/dev/null" || true
-	echo "✅ Workspace limpo!"
-
+	$(UI) ok "Workspace limpo!"
 ### ================================
 ### GOVERNANCE & QUALITY GATES
 ### ================================
 format: clang-format prettier
-	echo "✅ Formatação concluída!"
-
+	$(UI) ok "Formatação concluída!"
 clang-format:
-	echo "🎨 Formatando arquivos C/Header com clang-format..."
+	$(UI) step "Formatando arquivos C/Header com clang-format..."
 	if command -v clang-format > "/dev/null" 2>&1; then \
 		find . -type f \( -name "*.c" -o -name "*.h" \) -not -path "*/.*" -exec clang-format -i {} + 2> "/dev/null" || true; \
 	fi
 
 prettier:
-	echo "🎨 Formatando arquivos com Prettier..."
+	$(UI) step "Formatando arquivos com Prettier..."
 	if command -v prettier > "/dev/null" 2>&1; then \
 		prettier --write "**/*.{md,json,jsonc,yml,yaml,html,css}" 2> "/dev/null" || true; \
 	elif command -v npx > "/dev/null" 2>&1; then \
@@ -119,7 +123,7 @@ prettier:
 	fi
 
 lint:
-	echo "🔍 Validando formatação com Prettier..."
+	$(UI) step "Validando formatação com Prettier..."
 	if command -v prettier > "/dev/null" 2>&1; then \
 		prettier --check "**/*.{md,json,jsonc,yml,yaml,html,css}"; \
 	elif command -v npx > "/dev/null" 2>&1; then \
@@ -130,7 +134,28 @@ hooks:
 	echo "⚓ Configurando permissões e ativando .githooks..."
 	chmod 0755 .githooks/* 2> "/dev/null" || true
 	git config core.hooksPath .githooks 2> "/dev/null" || true
-	echo "  ✅ SBL: core.hooksPath -> .githooks"
+	$(UI) ok "SBL: core.hooksPath -> .githooks"
 
 ci: lint
-	echo "✅ Quality Gate CI concluído com sucesso!"
+	$(UI) ok "Quality Gate CI concluído com sucesso!"
+
+### ================================
+### GITHUB ACTIONS CLI
+### ================================
+actions:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py summary $(ACTIONS_REPOS)
+
+actions-audit:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py audit $(ACTIONS_REPOS)
+
+actions-logs:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py logs-failed $(ACTIONS_REPOS)
+
+actions-logs-all:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py logs-all $(ACTIONS_REPOS)
+
+actions-rerun:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py rerun $(ACTIONS_REPOS)
+
+actions-cancel:
+	PYTHONDONTWRITEBYTECODE=1 python3 .scripts/actions.py cancel $(ACTIONS_REPOS)
